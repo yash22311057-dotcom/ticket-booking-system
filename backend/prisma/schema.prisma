@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ORGANIZER
+  CUSTOMER
+}
+
+enum SeatCategory {
+  PREMIUM
+  STANDARD
+}
+
+enum SeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+}
+
+enum WaitlistStatus {
+  PENDING
+  OFFERED
+  EXPIRED
+  FULFILLED
+}
+
+model User {
+  id            String     @id @default(uuid())
+  email         String     @unique
+  password_hash String
+  role          Role       @default(CUSTOMER)
+  created_at    DateTime   @default(now())
+  organized_events Event[]   @relation("EventOrganizer")
+  bookings         Booking[]
+  waitlists        Waitlist[]
+}
+
+model Venue {
+  id         String   @id @default(uuid())
+  name       String
+  location   String
+  created_by String
+  created_at DateTime @default(now())
+  events     Event[]
+  seats      Seat[]
+}
+
+model Seat {
+  id         String       @id @default(uuid())
+  venue_id   String
+  row        String
+  column     Int
+  category   SeatCategory
+  venue      Venue        @relation(fields: [venue_id], references: [id], onDelete: Cascade)
+  statuses   EventSeat[]
+  @@unique([venue_id, row, column])
+}
+
+model Event {
+  id           String      @id @default(uuid())
+  title        String
+  venue_id     String
+  organizer_id String
+  start_time   DateTime
+  created_at   DateTime    @default(now())
+  venue        Venue       @relation(fields: [venue_id], references: [id])
+  organizer    User        @relation("EventOrganizer", fields: [organizer_id], references: [id])
+  seat_status  EventSeat[]
+  bookings     Booking[]
+  waitlists    Waitlist[]
+}
+
+model EventSeat {
+  id           String     @id @default(uuid())
+  event_id     String
+  seat_id      String
+  status       SeatStatus @default(AVAILABLE)
+  hold_expires DateTime?  
+  booking_id   String?    
+  event        Event      @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  seat         Seat       @relation(fields: [seat_id], references: [id], onDelete: Cascade)
+  booking      Booking?   @relation(fields: [booking_id], references: [id])
+  @@unique([event_id, seat_id])
+}
+
+model Booking {
+  id           String      @id @default(uuid())
+  user_id      String
+  event_id     String
+  total_amount Decimal     @db.Decimal(10, 2)
+  created_at   DateTime    @default(now())
+  user         User        @relation(fields: [user_id], references: [id])
+  event        Event       @relation(fields: [event_id], references: [id])
+  seats        EventSeat[]
+}
+
+model Waitlist {
+  id           String         @id @default(uuid())
+  user_id      String
+  event_id     String
+  category     SeatCategory
+  status       WaitlistStatus @default(PENDING)
+  offer_expires DateTime?
+  created_at   DateTime       @default(now())
+  user         User           @relation(fields: [user_id], references: [id])
+  event        Event          @relation(fields: [event_id], references: [id])
+}
